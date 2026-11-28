@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitor Suhu</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #172033; }
+    .card { padding: 1.25rem; border: 1px solid #d9dfeb; border-radius: 12px; margin: 1rem 0; }
+    #latest { font-size: 3rem; font-weight: 700; color: #1769aa; }
+    table { width: 100%; border-collapse: collapse; } th, td { padding: .65rem; border-bottom: 1px solid #e5e8ef; text-align: left; }
+    #status { color: #526078; }
+  </style>
+</head>
+<body>
+  <h1>Monitor Suhu</h1>
+  <section class="card" aria-live="polite"><h2>Suhu terbaru</h2><div id="latest">-- °C</div><p id="updated">Belum ada data</p></section>
+  <section class="card">
+    <h2>Riwayat pembacaan</h2>
+    <table><thead><tr><th>Waktu</th><th>Suhu</th></tr></thead><tbody id="readings"><tr><td colspan="2">Memuat data…</td></tr></tbody></table>
+    <p id="status" role="status"></p>
+  </section>
+  <script>
+    async function loadReadings() {
+      const status = document.querySelector('#status');
+      try {
+        const response = await fetch('/api/sensors/temperature?limit=10');
+        if (!response.ok) throw new Error('Gagal mengambil data');
+        const rows = await response.json();
+        const tbody = document.querySelector('#readings');
+        tbody.replaceChildren();
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="2">Belum ada data suhu.</td></tr>';
+          document.querySelector('#latest').textContent = '-- °C';
+          document.querySelector('#updated').textContent = 'Menunggu data sensor';
+        } else {
+          document.querySelector('#latest').textContent = `${rows[0].temperature.toFixed(1)} °C`;
+          document.querySelector('#updated').textContent = `Diterima: ${new Date(rows[0].created_at).toLocaleString('id-ID')}`;
+          for (const row of rows) {
+            const tr = document.createElement('tr');
+            const time = document.createElement('td');
+            const value = document.createElement('td');
+            time.textContent = new Date(row.created_at).toLocaleString('id-ID');
+            value.textContent = `${row.temperature.toFixed(1)} °C`;
+            tr.append(time, value);
+            tbody.append(tr);
+          }
+        }
+        status.textContent = 'Diperbarui otomatis setiap 3 detik.';
+      } catch (error) {
+        status.textContent = `${error.message}. Coba lagi sebentar lagi.`;
+      }
+    }
+    loadReadings();
+    setInterval(loadReadings, 3000);
+  </script>
+</body>
+</html>
